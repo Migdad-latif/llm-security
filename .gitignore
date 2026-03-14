@@ -1,0 +1,7 @@
+venv/
+.env
+__pycache__/
+*.pyc
+results/raw_responses/
+*.log
+.DS_Store
