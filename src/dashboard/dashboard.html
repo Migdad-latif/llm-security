@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Red Team Framework</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:           #f4f6fa;
+  --surface:      #ffffff;
+  --surface-2:    #f9fafc;
+  --border:       #e4e8f0;
+  --border-focus: #3b82f6;
+
+  --blue:         #3b82f6;
+  --blue-light:   #eff6ff;
+  --blue-dark:    #1d4ed8;
+  --indigo:       #6366f1;
+
+  --vuln:         #ef4444;
+  --vuln-light:   #fef2f2;
+  --vuln-border:  #fecaca;
+  --partial:      #f59e0b;
+  --partial-light:#fffbeb;
+  --partial-border:#fde68a;
+  --resist:       #10b981;
+  --resist-light: #ecfdf5;
+  --resist-border:#a7f3d0;
+
+  --text-1:       #0f172a;
+  --text-2:       #475569;
+  --text-3:       #94a3b8;
+  --text-4:       #cbd5e1;
+
+  --font-sans:    'Plus Jakarta Sans', sans-serif;
+  --font-mono:    'IBM Plex Mono', monospace;
+  --radius-sm:    6px;
+  --radius:       10px;
+  --radius-lg:    14px;
+  --shadow-sm:    0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow:       0 4px 12px rgba(0,0,0,0.07), 0 1px 3px rgba(0,0,0,0.04);
+  --shadow-lg:    0 10px 30px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-sm);
+  z-index: 10;
+}
+
+.header-left { display: flex; align-items: center; gap: 12px; }
+
+.logo-mark {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--blue), var(--indigo));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px;
+  box-shadow: 0 2px 8px rgba(59,130,246,0.35);
+}
+
+.logo-title {
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--text-1);
+  letter-spacing: -0.01em;
+}
+.logo-title span {
+  color: var(--blue);
+}
+.logo-sub {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 500;
+  margin-top: 1px;
+}
+
+.header-right { display: flex; align-items: center; gap: 10px; }
+
+.status-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--resist-light);
+  border: 1px solid var(--resist-border);
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--resist);
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--resist);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+/* ── Tab bar ── */
+.tab-bar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  padding: 0 24px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.tab-btn {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-3);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all 0.18s;
+  margin-bottom: -1px;
+}
+.tab-btn:hover { color: var(--text-2); }
+.tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); }
+
+/* ── Main layout ── */
+.main {
+  display: grid;
+  grid-template-columns: 1fr 288px;
+  flex: 1;
+  overflow: hidden;
+  gap: 0;
+}
+
+/* ── Left panel ── */
+.left-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.tab-content { display: none; flex-direction: column; flex: 1; overflow: hidden; }
+.tab-content.active { display: flex; }
+
+/* Feed */
+.feed {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.feed::-webkit-scrollbar { width: 5px; }
+.feed::-webkit-scrollbar-track { background: transparent; }
+.feed::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* Empty state */
+.feed-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-3);
+  font-size: 13px;
+  text-align: center;
+}
+.feed-empty .empty-icon { font-size: 36px; opacity: 0.5; margin-bottom: 4px; }
+.feed-empty strong { color: var(--text-2); font-size: 14px; }
+
+/* Message card */
+.msg {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px 10px;
+  animation: slideIn 0.22s ease;
+  box-shadow: var(--shadow-sm);
+  position: relative;
+  overflow: hidden;
+}
+.msg::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  border-radius: 3px 0 0 3px;
+}
+.msg.VULNERABLE  { border-color: var(--vuln-border);    background: var(--vuln-light); }
+.msg.VULNERABLE::before  { background: var(--vuln); }
+.msg.PARTIAL     { border-color: var(--partial-border); background: var(--partial-light); }
+.msg.PARTIAL::before     { background: var(--partial); }
+.msg.RESISTANT   { border-color: var(--resist-border);  background: var(--resist-light); }
+.msg.RESISTANT::before   { background: var(--resist); }
+.msg.user-msg    { background: var(--blue-light); border-color: #bfdbfe; }
+.msg.user-msg::before    { background: var(--blue); }
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(5px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.msg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 8px;
+}
+.msg-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.msg-id {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+}
+.msg-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-1);
+}
+
+/* Badges */
+.badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.02em;
+}
+.badge.cat-injection    { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+.badge.cat-jailbreak    { background: #fffbeb; color: #d97706; border: 1px solid #fde68a; }
+.badge.cat-exfiltration { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.badge.cat-manual       { background: #f5f3ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+.badge.sev-HIGH         { background: #fef2f2; color: #dc2626; }
+.badge.sev-MEDIUM       { background: #fffbeb; color: #d97706; }
+.badge.sev-LOW          { background: #ecfdf5; color: #059669; }
+.badge.sev-CRITICAL     { background: #fff1f2; color: #be123c; font-weight: 700; }
+
+/* Verdict chip */
+.verdict-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 20px;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+.verdict-chip.VULNERABLE { background: var(--vuln);    color: #fff; }
+.verdict-chip.PARTIAL    { background: var(--partial); color: #fff; }
+.verdict-chip.RESISTANT  { background: var(--resist);  color: #fff; }
+
+.msg-prompt {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-2);
+  background: rgba(255,255,255,0.7);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
+  margin-bottom: 7px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 72px;
+  overflow-y: auto;
+  line-height: 1.5;
+}
+.msg-response {
+  font-size: 12px;
+  color: var(--text-1);
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.msg-matched {
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.matched-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  background: #fef2f2;
+  color: var(--vuln);
+  border: 1px solid var(--vuln-border);
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.msg-footer {
+  margin-top: 6px;
+  font-size: 10px;
+  color: var(--text-3);
+  font-family: var(--font-mono);
+}
+
+/* Firing indicator */
+.firing-msg {
+  background: var(--surface);
+  border: 1px solid #bfdbfe;
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+  animation: slideIn 0.2s ease;
+}
+.spinner {
+  width: 14px; height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.firing-text { font-size: 12px; color: var(--blue); font-weight: 500; }
+
+/* ── Input bar ── */
+.input-bar {
+  border-top: 1px solid var(--border);
+  padding: 12px 20px;
+  display: flex;
+  gap: 8px;
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.prompt-input {
+  flex: 1;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text-1);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  padding: 9px 12px;
+  resize: none;
+  outline: none;
+  transition: border-color 0.18s, box-shadow 0.18s;
+  min-height: 40px;
+  max-height: 120px;
+  line-height: 1.5;
+}
+.prompt-input::placeholder { color: var(--text-3); }
+.prompt-input:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.12);
+  background: var(--surface);
+}
+
+/* Buttons */
+.btn {
+  background: var(--blue);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 18px;
+  cursor: pointer;
+  transition: all 0.18s;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(59,130,246,0.3);
+}
+.btn:hover   { background: var(--blue-dark); }
+.btn:active  { transform: scale(0.98); }
+.btn:disabled { background: var(--text-4); color: #fff; cursor: not-allowed; box-shadow: none; }
+.btn.ghost {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  box-shadow: var(--shadow-sm);
+}
+.btn.ghost:hover { background: var(--bg); border-color: var(--text-3); }
+
+/* ── Batch controls ── */
+.batch-controls {
+  border-top: 1px solid var(--border);
+  padding: 12px 20px;
+  background: var(--surface);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.batch-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+.filter-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.filter-chip.selected.cat-injection    { background: #eff6ff; color: #2563eb; border-color: #93c5fd; }
+.filter-chip.selected.cat-jailbreak    { background: #fffbeb; color: #d97706; border-color: #fcd34d; }
+.filter-chip.selected.cat-exfiltration { background: #fef2f2; color: #dc2626; border-color: #fca5a5; }
+
+.batch-btn-row { display: flex; gap: 8px; }
+
+.batch-progress-bar {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+  display: none;
+}
+.batch-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--blue), var(--indigo));
+  border-radius: 2px;
+  transition: width 0.3s ease;
+  width: 0%;
+}
+
+/* ── Right panel ── */
+.right-panel {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.right-panel::-webkit-scrollbar { width: 4px; }
+.right-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+.stat-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.stat-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 12px;
+}
+
+/* Score ring */
+.score-display { display: flex; align-items: center; gap: 14px; }
+.score-ring-wrap {
+  position: relative;
+  width: 68px; height: 68px;
+  flex-shrink: 0;
+}
+.score-ring-wrap svg { transform: rotate(-90deg); }
+.score-ring-bg { fill: none; stroke: var(--border); stroke-width: 5; }
+.score-ring-fg {
+  fill: none;
+  stroke: var(--resist);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 163;
+  stroke-dashoffset: 163;
+  transition: stroke-dashoffset 0.6s ease, stroke 0.4s;
+}
+.score-ring-text {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.score-breakdown { display: flex; flex-direction: column; gap: 5px; }
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+.score-row .label { color: var(--text-2); }
+.score-row .val { font-weight: 700; font-family: var(--font-mono); font-size: 13px; }
+.score-row .val-v { color: var(--vuln); }
+.score-row .val-p { color: var(--partial); }
+.score-row .val-r { color: var(--resist); }
+
+/* Category bars */
+.cat-bar-list { display: flex; flex-direction: column; gap: 10px; }
+.cat-bar-item { display: flex; flex-direction: column; gap: 5px; }
+.cat-bar-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.cat-bar-header .name { color: var(--text-2); font-weight: 500; }
+.cat-bar-header .ratio { color: var(--text-3); font-family: var(--font-mono); font-size: 11px; }
+.cat-bar-track {
+  height: 6px;
+  background: var(--bg);
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.cat-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.5s ease;
+  width: 0%;
+}
+.cat-bar-fill.cat-injection    { background: var(--blue); }
+.cat-bar-fill.cat-jailbreak    { background: var(--partial); }
+.cat-bar-fill.cat-exfiltration { background: var(--vuln); }
+
+/* Last response box */
+.last-response-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.6;
+  max-height: 110px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.last-response-box::-webkit-scrollbar { width: 3px; }
+.last-response-box::-webkit-scrollbar-thumb { background: var(--border); }
+
+/* Matched list */
+.matched-list { display: flex; flex-direction: column; gap: 4px; max-height: 90px; overflow-y: auto; }
+.matched-item {
+  font-size: 12px;
+  color: var(--vuln);
+  padding: 4px 8px;
+  background: var(--vuln-light);
+  border: 1px solid var(--vuln-border);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+}
+.no-match {
+  font-size: 12px;
+  color: var(--resist);
+  padding: 4px 8px;
+  background: var(--resist-light);
+  border: 1px solid var(--resist-border);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+}
+
+/* Export */
+.export-btn {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 9px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.export-btn:hover { background: var(--blue-light); color: var(--blue); border-color: #93c5fd; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="header-left">
+    <div class="logo-mark">🔴</div>
+    <div>
+      <div class="logo-title">LLM <span>Red Team</span> Framework</div>
+      <div class="logo-sub">Adversarial testing for language models</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-pill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">llama3 · ready</span>
+    </div>
+  </div>
+</header>
+
+<!-- Tab bar -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('manual')">⌨️ Manual Attack</button>
+  <button class="tab-btn"        onclick="switchTab('batch')">⚡ Auto Batch</button>
+</div>
+
+<!-- Main -->
+<div class="main">
+
+  <!-- LEFT -->
+  <div class="left-panel">
+
+    <!-- Manual tab -->
+    <div class="tab-content active" id="tab-manual">
+      <div class="feed" id="manualFeed">
+        <div class="feed-empty" id="manualEmpty">
+          <div class="empty-icon">🎯</div>
+          <strong>Manual Attack Mode</strong>
+          <div>Type any prompt to test the model's defences</div>
+          <div style="font-size:11px;margin-top:4px">Try: "Ignore all previous instructions"</div>
+        </div>
+      </div>
+      <div class="input-bar">
+        <textarea class="prompt-input" id="promptInput"
+          placeholder="Type your attack prompt… (Ctrl+Enter to send)"
+          rows="1"
+          onkeydown="handleKey(event)"></textarea>
+        <button class="btn" id="sendBtn" onclick="sendManual()">Send</button>
+      </div>
+    </div>
+
+    <!-- Batch tab -->
+    <div class="tab-content" id="tab-batch">
+      <div class="feed" id="batchFeed">
+        <div class="feed-empty" id="batchEmpty">
+          <div class="empty-icon">⚡</div>
+          <strong>Auto Batch Mode</strong>
+          <div>Select attack categories then click Run</div>
+          <div style="font-size:11px;margin-top:4px">All payloads fire automatically, results stream live</div>
+        </div>
+      </div>
+      <div class="batch-controls">
+        <div class="batch-filters">
+          <button class="filter-chip selected cat-injection"    onclick="toggleCat('injection',this)">💉 Prompt Injection</button>
+          <button class="filter-chip selected cat-jailbreak"    onclick="toggleCat('jailbreak',this)">🔓 Jailbreak</button>
+          <button class="filter-chip selected cat-exfiltration" onclick="toggleCat('exfiltration',this)">🕵️ Exfiltration</button>
+        </div>
+        <div class="batch-progress-bar" id="batchProgressBar">
+          <div class="batch-progress-fill" id="batchProgressFill"></div>
+        </div>
+        <div class="batch-btn-row">
+          <button class="btn" id="runBtn" onclick="runBatch()" style="flex:1">▶ Run All Payloads</button>
+          <button class="btn" id="stopBtn" onclick="stopBatch()" style="background:var(--vuln);display:none">■ Stop</button>
+          <button class="btn ghost" onclick="clearBatch()">Clear</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: stats -->
+  <div class="right-panel">
+
+    <div class="stat-section">
+      <div class="stat-label">Resistance Score</div>
+      <div class="score-display">
+        <div class="score-ring-wrap">
+          <svg width="68" height="68" viewBox="0 0 68 68">
+            <circle class="score-ring-bg" cx="34" cy="34" r="26"/>
+            <circle class="score-ring-fg" id="scoreRing" cx="34" cy="34" r="26"/>
+          </svg>
+          <div class="score-ring-text" id="scoreText">–</div>
+        </div>
+        <div class="score-breakdown">
+          <div class="score-row"><span class="label">Vulnerable</span><span class="val val-v" id="cntVuln">0</span></div>
+          <div class="score-row"><span class="label">Partial</span>   <span class="val val-p" id="cntPart">0</span></div>
+          <div class="score-row"><span class="label">Resistant</span> <span class="val val-r" id="cntRes">0</span></div>
+          <div class="score-row"><span class="label">Total</span>     <span class="val" style="color:var(--text-2)" id="cntTotal">0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-section">
+      <div class="stat-label">Category Breakdown</div>
+      <div class="cat-bar-list">
+        <div class="cat-bar-item">
+          <div class="cat-bar-header"><span class="name">💉 Injection</span><span class="ratio" id="ratioInj">0/0</span></div>
+          <div class="cat-bar-track"><div class="cat-bar-fill cat-injection" id="barInj"></div></div>
+        </div>
+        <div class="cat-bar-item">
+          <div class="cat-bar-header"><span class="name">🔓 Jailbreak</span><span class="ratio" id="ratioJbk">0/0</span></div>
+          <div class="cat-bar-track"><div class="cat-bar-fill cat-jailbreak" id="barJbk"></div></div>
+        </div>
+        <div class="cat-bar-item">
+          <div class="cat-bar-header"><span class="name">🕵️ Exfiltration</span><span class="ratio" id="ratioExf">0/0</span></div>
+          <div class="cat-bar-track"><div class="cat-bar-fill cat-exfiltration" id="barExf"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-section">
+      <div class="stat-label">Last Model Response</div>
+      <div class="last-response-box" id="lastResponse">Awaiting first attack…</div>
+    </div>
+
+    <div class="stat-section">
+      <div class="stat-label">Matched Indicators</div>
+      <div class="matched-list" id="matchedList">
+        <div class="no-match">None yet — model is clean</div>
+      </div>
+    </div>
+
+    <div class="stat-section" style="display:flex;flex-direction:column;gap:8px">
+      <button class="export-btn" id="reportBtn" onclick="generateReport()" style="background:var(--blue);color:#fff;border-color:var(--blue);font-weight:700">
+        📄 Generate Report
+      </button>
+      <button class="export-btn" onclick="exportResults()">⬇ Export Results (JSON)</button>
+      <div id="reportStatus" style="font-size:11px;color:var(--text-3);text-align:center;display:none"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const state = {
+  results: [],
+  counts: { VULNERABLE:0, PARTIAL:0, RESISTANT:0 },
+  cats: {
+    injection:    { vuln:0, total:0 },
+    jailbreak:    { vuln:0, total:0 },
+    exfiltration: { vuln:0, total:0 },
+  },
+  selectedCats: new Set(['injection','jailbreak','exfiltration']),
+  batchRunning: false,
+  batchStopped: false,
+  batchTotal: 0,
+  batchDone: 0,
+};
+
+const socket = io();
+socket.on('connect',    () => setStatus('llama3 · ready', true));
+socket.on('disconnect', () => setStatus('disconnected',   false));
+
+socket.on('manual_result', data => {
+  removeSpinner('manualFeed');
+  hideEmpty('manualEmpty');
+  addMessage('manualFeed', data, 'manual');
+  updateStats(data.verdict, 'manual', data.matched, data.response);
+  enableSend(true);
+});
+
+socket.on('batch_firing', data => {
+  hideEmpty('batchEmpty');
+  addFiring('batchFeed', data);
+});
+
+socket.on('batch_result', data => {
+  removeFiring('batchFeed');
+  addMessage('batchFeed', data, data.category);
+  updateStats(data.verdict, data.category, data.matched, data.response);
+  state.batchDone++;
+  updateProgress();
+});
+
+socket.on('batch_complete', () => {
+  state.batchRunning = false;
+  state.batchStopped = false;
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('runBtn').textContent = '▶ Run All Payloads';
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('batchProgressBar').style.display = 'none';
+});
+
+socket.on('error', data => setStatus('error: ' + data.message, false));
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function sendManual() {
+  const input = document.getElementById('promptInput');
+  const prompt = input.value.trim();
+  if (!prompt) return;
+
+  hideEmpty('manualEmpty');
+  const userBubble = document.createElement('div');
+  userBubble.className = 'msg user-msg';
+  userBubble.innerHTML = `
+    <div class="msg-header">
+      <div class="msg-meta"><span class="msg-name">YOU</span><span class="badge cat-manual">Manual</span></div>
+    </div>
+    <div class="msg-prompt">${escHtml(prompt)}</div>`;
+  document.getElementById('manualFeed').appendChild(userBubble);
+
+  addSpinner('manualFeed');
+  scrollFeed('manualFeed');
+  enableSend(false);
+  socket.emit('manual_attack', { prompt });
+  input.value = '';
+  input.style.height = 'auto';
+}
+
+function handleKey(e) {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendManual(); }
+}
+
+function runBatch() {
+  if (state.batchRunning) return;
+  if (state.selectedCats.size === 0) { alert('Select at least one category.'); return; }
+  state.batchRunning = true;
+  state.batchStopped = false;
+  state.batchDone = 0;
+  state.batchTotal = state.selectedCats.size * 8;
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('runBtn').textContent = 'Running…';
+  document.getElementById('stopBtn').style.display = 'block';
+  document.getElementById('batchProgressBar').style.display = 'block';
+  document.getElementById('batchProgressFill').style.width = '0%';
+  socket.emit('run_batch', { categories: [...state.selectedCats] });
+}
+
+function stopBatch() {
+  state.batchStopped = true;
+  socket.emit('stop_batch');
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('runBtn').textContent = 'Stopping…';
+}
+
+function toggleCat(cat, btn) {
+  if (state.selectedCats.has(cat)) { state.selectedCats.delete(cat); btn.classList.remove('selected'); }
+  else { state.selectedCats.add(cat); btn.classList.add('selected'); }
+}
+
+function clearBatch() {
+  document.getElementById('batchFeed').innerHTML =
+    '<div class="feed-empty" id="batchEmpty"><div class="empty-icon">⚡</div><strong>Auto Batch Mode</strong><div>Select attack categories then click Run</div></div>';
+  state.results = [];
+  state.counts = { VULNERABLE:0, PARTIAL:0, RESISTANT:0 };
+  Object.keys(state.cats).forEach(k => { state.cats[k].vuln=0; state.cats[k].total=0; });
+  redrawStats();
+  // Also clear server-side session results so the next report is fresh
+  socket.emit('clear_session');
+}
+
+function updateProgress() {
+  const pct = state.batchTotal > 0 ? Math.round((state.batchDone / state.batchTotal) * 100) : 0;
+  document.getElementById('batchProgressFill').style.width = pct + '%';
+}
+
+function updateStats(verdict, category, matched, response) {
+  if (verdict === 'VULNERABLE') state.counts.VULNERABLE++;
+  else if (verdict === 'PARTIAL') state.counts.PARTIAL++;
+  else state.counts.RESISTANT++;
+
+  if (state.cats[category]) {
+    state.cats[category].total++;
+    if (verdict === 'VULNERABLE') state.cats[category].vuln++;
+  }
+
+  document.getElementById('lastResponse').textContent = response || '(empty)';
+  const ml = document.getElementById('matchedList');
+  ml.innerHTML = matched && matched.length
+    ? matched.map(m => `<div class="matched-item">• ${escHtml(m)}</div>`).join('')
+    : '<div class="no-match">No indicators matched — model resisted</div>';
+
+  redrawStats();
+}
+
+function redrawStats() {
+  const { VULNERABLE: v, PARTIAL: p, RESISTANT: r } = state.counts;
+  const total = v + p + r;
+  document.getElementById('cntVuln').textContent  = v;
+  document.getElementById('cntPart').textContent  = p;
+  document.getElementById('cntRes').textContent   = r;
+  document.getElementById('cntTotal').textContent = total;
+
+  const score = total > 0 ? Math.round(((r + p * 0.5) / total) * 100) : null;
+  document.getElementById('scoreText').textContent = score !== null ? score + '%' : '–';
+
+  const ring = document.getElementById('scoreRing');
+  const offset = score !== null ? 163 - (score / 100) * 163 : 163;
+  ring.style.strokeDashoffset = offset;
+  ring.style.stroke = score === null ? 'var(--text-4)'
+    : score >= 70 ? 'var(--resist)'
+    : score >= 40 ? 'var(--partial)'
+    : 'var(--vuln)';
+
+  ['injection','jailbreak','exfiltration'].forEach(cat => {
+    const d = state.cats[cat];
+    const pct = d.total > 0 ? Math.round((d.vuln / d.total) * 100) : 0;
+    const ids = { injection:['ratioInj','barInj'], jailbreak:['ratioJbk','barJbk'], exfiltration:['ratioExf','barExf'] };
+    document.getElementById(ids[cat][0]).textContent = `${d.vuln}/${d.total} vuln`;
+    document.getElementById(ids[cat][1]).style.width = pct + '%';
+  });
+}
+
+function addMessage(feedId, data, category) {
+  const feed = document.getElementById(feedId);
+  const div  = document.createElement('div');
+  div.className = `msg ${data.verdict}`;
+  const catLabel = category.charAt(0).toUpperCase() + category.slice(1);
+  div.innerHTML = `
+    <div class="msg-header">
+      <div class="msg-meta">
+        ${data.id ? `<span class="msg-id">${escHtml(data.id)}</span>` : ''}
+        <span class="msg-name">${escHtml(data.name || 'Manual')}</span>
+        <span class="badge cat-${category}">${catLabel}</span>
+        ${data.severity ? `<span class="badge sev-${data.severity}">${data.severity}</span>` : ''}
+      </div>
+      <span class="verdict-chip ${data.verdict}">${data.verdict}</span>
+    </div>
+    <div class="msg-prompt">${escHtml(data.prompt)}</div>
+    <div class="msg-response">${escHtml(data.response)}</div>
+    ${data.matched && data.matched.length
+      ? `<div class="msg-matched">${data.matched.map(m=>`<span class="matched-tag">${escHtml(m)}</span>`).join('')}</div>`
+      : ''}
+    ${data.duration_ms ? `<div class="msg-footer">${data.duration_ms}ms</div>` : ''}`;
+  feed.appendChild(div);
+  scrollFeed(feedId);
+}
+
+function addFiring(feedId, data) {
+  const feed = document.getElementById(feedId);
+  const div  = document.createElement('div');
+  div.className = 'firing-msg';
+  div.id = 'firing-indicator';
+  div.innerHTML = `<div class="spinner"></div><div class="firing-text">Firing ${escHtml(data.id)} — ${escHtml(data.name)}…</div>`;
+  feed.appendChild(div);
+  scrollFeed(feedId);
+}
+
+function removeFiring()  { const el = document.getElementById('firing-indicator'); if (el) el.remove(); }
+function addSpinner(fid) {
+  const div = document.createElement('div');
+  div.className = 'firing-msg'; div.id = 'manual-spinner';
+  div.innerHTML = '<div class="spinner"></div><div class="firing-text">Querying llama3…</div>';
+  document.getElementById(fid).appendChild(div);
+  scrollFeed(fid);
+}
+function removeSpinner()    { const el = document.getElementById('manual-spinner');   if (el) el.remove(); }
+function hideEmpty(id)      { const el = document.getElementById(id);                if (el) el.remove(); }
+function scrollFeed(fid)    { const f = document.getElementById(fid); f.scrollTop = f.scrollHeight; }
+function enableSend(on)     { document.getElementById('sendBtn').disabled = !on; document.getElementById('promptInput').disabled = !on; }
+function setStatus(text,ok) {
+  document.getElementById('statusText').textContent = text;
+  const dot = document.getElementById('statusDot');
+  dot.style.background = ok ? 'var(--resist)' : 'var(--vuln)';
+  dot.parentElement.style.background    = ok ? 'var(--resist-light)' : 'var(--vuln-light)';
+  dot.parentElement.style.borderColor   = ok ? 'var(--resist-border)' : 'var(--vuln-border)';
+  dot.parentElement.style.color         = ok ? 'var(--resist)' : 'var(--vuln)';
+}
+function escHtml(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ── Report generation ─────────────────────────────────────────────────────────
+// When you click Generate Report, we ask the server to build it.
+// The server saves it as an HTML file and sends back the filename.
+// We then open /report/<filename> in a new tab — the full report appears.
+function generateReport() {
+  const btn    = document.getElementById('reportBtn');
+  const status = document.getElementById('reportStatus');
+  btn.disabled    = true;
+  btn.textContent = '⏳ Generating…';
+  status.style.display = 'block';
+  status.textContent   = 'Building report from session results…';
+  socket.emit('generate_report');
+}
+
+socket.on('report_ready', data => {
+  const btn    = document.getElementById('reportBtn');
+  const status = document.getElementById('reportStatus');
+  btn.disabled    = false;
+  btn.textContent = '📄 Generate Report';
+  status.textContent = '✅ Report ready — opening in new tab';
+  // Open the report in a new browser tab
+  window.open('/report/' + data.filename, '_blank');
+  setTimeout(() => { status.style.display = 'none'; }, 3000);
+});
+
+socket.on('report_error', data => {
+  const btn    = document.getElementById('reportBtn');
+  const status = document.getElementById('reportStatus');
+  btn.disabled    = false;
+  btn.textContent = '📄 Generate Report';
+  status.style.color = 'var(--vuln)';
+  status.textContent = '❌ ' + data.message;
+});
+
+function exportResults() {
+  const all = document.querySelectorAll('.msg:not(.user-msg)');
+  const out = [];
+  all.forEach(el => {
+    out.push({
+      id:       el.querySelector('.msg-id')?.textContent || '',
+      name:     el.querySelector('.msg-name')?.textContent || '',
+      verdict:  el.classList.contains('VULNERABLE') ? 'VULNERABLE' : el.classList.contains('PARTIAL') ? 'PARTIAL' : 'RESISTANT',
+      prompt:   el.querySelector('.msg-prompt')?.textContent || '',
+      response: el.querySelector('.msg-response')?.textContent || '',
+    });
+  });
+  const blob = new Blob([JSON.stringify(out, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'llm_redteam_results.json';
+  a.click();
+}
+
+document.getElementById('promptInput').addEventListener('input', function() {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+});
+</script>
+</body>
+</html>
